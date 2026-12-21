@@ -1,5 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
 // Initialize Gemini client helper
 const getGeminiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -46,7 +48,7 @@ Target language requested: "${targetLanguage}". If the target language is not En
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
+      model: GEMINI_MODEL,
       systemInstruction: systemPrompt,
       generationConfig: {
         responseMimeType: 'application/json',
@@ -133,7 +135,7 @@ Accessible Answer:`;
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
+      model: GEMINI_MODEL,
       generationConfig: {
         temperature: 0.1
       }
@@ -191,7 +193,7 @@ Output strictly as JSON:
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
+      model: GEMINI_MODEL,
       generationConfig: {
         responseMimeType: 'application/json',
         temperature: 0.3
