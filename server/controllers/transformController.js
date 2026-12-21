@@ -1,7 +1,17 @@
+import { createRequire } from 'module';
 import Transformation from '../models/Transformation.js';
 import { transformContentWithGemini } from '../services/geminiService.js';
 import { isDbConnected, MemoryStore } from '../services/memoryStore.js';
-import pdfParse from 'pdf-parse';
+
+const require = createRequire(import.meta.url);
+let cachedPdfParse = null;
+const getPdfParse = () => {
+  if (!cachedPdfParse) {
+    // Load internal module directly to avoid pdf-parse index.js self-test file read in serverless runtimes
+    cachedPdfParse = require('pdf-parse/lib/pdf-parse.js');
+  }
+  return cachedPdfParse;
+};
 
 export const createTransformation = async (req, res) => {
   try {
@@ -29,6 +39,7 @@ export const createTransformation = async (req, res) => {
       if (mimeType.includes('pdf') || originalFileName.endsWith('.pdf')) {
         originalType = 'pdf';
         try {
+          const pdfParse = getPdfParse();
           const parsed = await pdfParse(fileBuffer);
           extractedText = parsed.text || '';
         } catch (pdfErr) {
