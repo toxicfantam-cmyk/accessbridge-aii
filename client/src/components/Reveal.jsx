@@ -20,7 +20,7 @@ export const Reveal = ({ children, delay = 0, className = '' }) => {
           }
         });
       },
-      { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
+      { threshold: 0.02, rootMargin: '0px 0px 100px 0px' }
     );
 
     observer.observe(el);
