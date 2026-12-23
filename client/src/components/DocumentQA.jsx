@@ -1,18 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import { useAccessibility } from '../context/AccessibilityContext';
+import { useToast } from './Toast';
 import stt from '../services/sttService';
+import Waveform from './Waveform';
 import {
   Send,
   Mic,
   MicOff,
   Volume2,
-  HelpCircle,
   ShieldCheck,
-  Sparkles,
-  Bot,
-  User,
-  Loader2
+  Loader2,
+  MessageSquare,
 } from 'lucide-react';
 
 export const DocumentQA = ({ transformationId, suggestedQuestions = [] }) => {
@@ -21,29 +20,28 @@ export const DocumentQA = ({ transformationId, suggestedQuestions = [] }) => {
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const { speakText, announce } = useAccessibility();
+  const { showToast } = useToast();
   const chatBottomRef = useRef(null);
 
-  // Fetch initial chat history
   useEffect(() => {
     if (!transformationId) return;
-
     const fetchHistory = async () => {
       try {
         const response = await api.get(`/chat/${transformationId}`);
         if (response.data?.messages) {
           setMessages(response.data.messages);
         }
-      } catch (err) {
-        console.warn('Could not load chat history:', err.message);
+      } catch {
+        // Silent fallback on empty history
       }
     };
-
     fetchHistory();
   }, [transformationId]);
 
-  // Scroll to bottom when messages update
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > 0) {
+      chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
   }, [messages]);
 
   const handleAsk = async (questionText = inputQuestion) => {
@@ -54,33 +52,27 @@ export const DocumentQA = ({ transformationId, suggestedQuestions = [] }) => {
     setLoading(true);
     announce(`Asking: ${q}`);
 
-    // Optimistic user message
-    const tempUserMsg = { role: 'user', content: q, _id: Date.now().toString() };
-    setMessages((prev) => [...prev, tempUserMsg]);
+    setMessages((prev) => [...prev, { role: 'user', content: q, _id: `u-${Date.now()}` }]);
 
     try {
-      const response = await api.post(`/chat/${transformationId}`, {
-        question: q
-      });
-
+      const response = await api.post(`/chat/${transformationId}`, { question: q });
       if (response.data?.answer) {
-        const modelMsg = {
-          role: 'model',
-          content: response.data.answer,
-          _id: (Date.now() + 1).toString()
-        };
-        setMessages((prev) => [...prev, modelMsg]);
-        announce(`AI answered: ${response.data.answer.slice(0, 100)}`);
+        setMessages((prev) => [
+          ...prev,
+          { role: 'model', content: response.data.answer, _id: `m-${Date.now()}` },
+        ]);
+        announce(`Answer ready: ${response.data.answer.slice(0, 120)}`);
       }
-    } catch (err) {
-      console.error('Q&A Error:', err);
-      const errorMsg = {
-        role: 'model',
-        content: 'I could not retrieve an answer at this moment. Please check your network or try again.',
-        _id: (Date.now() + 1).toString(),
-        isError: true
-      };
-      setMessages((prev) => [...prev, errorMsg]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'model',
+          content: 'Could not reach the assistant right now. Please try again in a moment.',
+          _id: `e-${Date.now()}`,
+        },
+      ]);
+      showToast('Could not retrieve answer', 'error');
     } finally {
       setLoading(false);
     }
@@ -90,198 +82,161 @@ export const DocumentQA = ({ transformationId, suggestedQuestions = [] }) => {
     if (isListening) {
       stt.stopListening();
       setIsListening(false);
-      announce('Microphone stopped.');
       return;
     }
 
     if (!stt.isSupported()) {
-      alert('Speech-to-text is not supported by your browser. Please use Chrome, Edge, or Safari.');
+      showToast('Voice input works in Chrome, Edge, or Safari', 'error');
       return;
     }
 
     setIsListening(true);
-    announce('Listening. Please speak your question now.');
+    announce('Listening for your question.');
 
     stt.startListening({
       lang: 'en-US',
-      onResult: ({ fullText }) => {
-        setInputQuestion(fullText);
-      },
+      onResult: ({ fullText }) => setInputQuestion(fullText),
       onError: (err) => {
         setIsListening(false);
-        announce(`Microphone error: ${err.message}`);
+        showToast(err.message || 'Microphone unavailable', 'error');
       },
-      onEnd: () => {
-        setIsListening(false);
-      }
+      onEnd: () => setIsListening(false),
     });
   };
 
   return (
-    <div
-      role="region"
-      aria-label="Document Question and Answer"
-      className="bg-white dark:bg-zinc-900 border-2 border-slate-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-md flex flex-col h-[580px]"
+    <section
+      aria-label="Document question and answer"
+      className="rounded-shell bg-surface border border-rule shadow-soft flex flex-col h-[600px] overflow-hidden"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-zinc-800">
-        <div className="flex items-center gap-2">
-          <HelpCircle className="w-5 h-5 text-bridge-600" aria-hidden="true" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            Ask About This Document
-          </h3>
-        </div>
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
-          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-          Grounded strictly to uploaded content
-        </div>
+      <div className="px-6 py-5 border-b border-rule space-y-1">
+        <h3 className="font-display text-2xl font-medium text-ink">Ask this document</h3>
+        <p className="text-sm text-ink-muted inline-flex items-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+          Answers stay grounded to your uploaded content.
+        </p>
       </div>
 
-      {/* Suggested Questions */}
-      {suggestedQuestions && suggestedQuestions.length > 0 && (
-        <div className="pt-3 pb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1.5">
-            Suggested Quick Inquiries:
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {suggestedQuestions.map((q, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleAsk(q)}
-                disabled={loading}
-                className="px-3 py-1 text-xs rounded-full bg-slate-100 hover:bg-bridge-50 dark:bg-zinc-800 dark:hover:bg-bridge-950/40 text-slate-700 dark:text-slate-300 hover:text-bridge-700 dark:hover:text-bridge-300 border border-slate-200 dark:border-zinc-700 transition focus:ring-2 focus:ring-blue-500 text-left"
-              >
-                💡 {q}
-              </button>
-            ))}
-          </div>
+      {suggestedQuestions.length > 0 && (
+        <div className="px-6 py-3.5 border-b border-rule bg-surface-2/40 flex flex-wrap gap-2">
+          {suggestedQuestions.slice(0, 3).map((q, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => handleAsk(q)}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-full text-sm font-medium border border-rule bg-surface text-ink hover:border-accent hover:text-accent-ink transition-colors text-left"
+            >
+              {q}
+            </button>
+          ))}
         </div>
       )}
 
-      {/* Messages Scroll Area */}
       <div
-        className="flex-1 overflow-y-auto my-3 space-y-4 pr-1"
+        className="flex-1 overflow-y-auto px-6 py-5 space-y-4"
         aria-live="polite"
         role="log"
       >
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 dark:text-slate-500">
-            <Bot className="w-10 h-10 mb-2 opacity-50 text-bridge-600" aria-hidden="true" />
-            <p className="text-sm font-medium">
-              No questions asked yet. Ask about deadlines, required actions, or eligibility criteria.
+          <div className="h-full flex flex-col items-center justify-center text-center gap-3 text-ink-muted px-4">
+            <MessageSquare className="w-6 h-6 text-accent-ink opacity-70" aria-hidden="true" />
+            <p className="text-base max-w-xs">
+              Ask about deadlines, required documents, contacts, or what to do first.
             </p>
           </div>
         ) : (
-          messages.map((msg, index) => {
+          messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
             return (
               <div
-                key={msg._id || index}
-                className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+                key={msg._id || idx}
+                className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
               >
-                {!isUser && (
-                  <div className="w-8 h-8 rounded-lg bg-bridge-100 dark:bg-bridge-950/60 text-bridge-700 dark:text-bridge-300 flex items-center justify-center shrink-0 border border-bridge-200 dark:border-bridge-800">
-                    <Bot className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                )}
-
                 <div
-                  className={`max-w-[85%] rounded-2xl p-3.5 text-sm ${
+                  className={`max-w-[88%] rounded-2xl px-4 py-3 text-base leading-relaxed ${
                     isUser
-                      ? 'bg-bridge-600 text-white rounded-br-none shadow-sm'
-                      : 'bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-slate-100 rounded-bl-none border border-slate-200 dark:border-zinc-700'
+                      ? 'bg-accent text-accent-contrast rounded-br-sm'
+                      : 'bg-surface-2 text-ink rounded-bl-sm'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-4 mb-1">
-                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-75">
-                      {isUser ? 'You' : 'Document Assistant'}
-                    </span>
-                    {!isUser && (
-                      <button
-                        onClick={() => speakText(msg.content)}
-                        aria-label="Listen to this answer aloud"
-                        className="text-xs p-1 text-slate-500 hover:text-bridge-600 dark:hover:text-bridge-400 focus:ring-2 focus:ring-blue-500 rounded"
-                        title="Listen aloud"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                  {!isUser && (
+                    <button
+                      type="button"
+                      onClick={() => speakText(msg.content)}
+                      aria-label="Listen to answer"
+                      className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink hover:opacity-80"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Listen
+                    </button>
+                  )}
                 </div>
-
-                {isUser && (
-                  <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-zinc-700 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-                    <User className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                )}
               </div>
             );
           })
         )}
 
         {loading && (
-          <div className="flex items-center gap-2 p-3 bg-slate-50 dark:bg-zinc-800 rounded-xl text-xs text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin text-bridge-600" aria-hidden="true" />
-            <span>Analyzing document context for your answer...</span>
+          <div className="inline-flex items-center gap-2 text-sm text-ink-muted px-3 py-2 rounded-full bg-surface-2">
+            <Loader2 className="w-4 h-4 animate-spin text-accent" aria-hidden="true" />
+            Checking the document...
           </div>
         )}
         <div ref={chatBottomRef} />
       </div>
 
-      {/* Input Form with Accessible Labels and Voice STT */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           handleAsk();
         }}
-        className="pt-2 border-t border-slate-200 dark:border-zinc-800"
+        className="p-4 border-t border-rule bg-surface"
       >
+        {isListening && (
+          <div className="flex items-center gap-2 text-sm font-semibold text-accent-ink mb-2 px-1">
+            <Waveform active className="h-4" />
+            <span>Listening to your question...</span>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <label htmlFor="qa-input" className="sr-only">
-            Type or speak your question about the uploaded document
+            Ask a question about this document
           </label>
           <input
             id="qa-input"
             type="text"
             value={inputQuestion}
             onChange={(e) => setInputQuestion(e.target.value)}
-            placeholder={isListening ? 'Listening to speech...' : 'Type a question or click the microphone...'}
+            placeholder={isListening ? 'Listening...' : 'Type or speak a question'}
             disabled={loading}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-bridge-500 placeholder-slate-400"
+            className="input-field flex-1 rounded-full py-2.5"
           />
-
-          {/* Voice Microphone Button */}
           <button
             type="button"
             onClick={handleVoiceInput}
-            aria-label={isListening ? 'Stop listening' : 'Speak question using microphone'}
-            className={`p-2.5 rounded-xl border transition ${
+            aria-label={isListening ? 'Stop voice input' : 'Ask using microphone'}
+            aria-pressed={isListening}
+            className={`p-3 rounded-full border transition-colors shrink-0 ${
               isListening
-                ? 'bg-red-500 text-white border-red-600 animate-pulse'
-                : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-zinc-700 hover:bg-slate-200'
-            } focus:ring-2 focus:ring-blue-500`}
+                ? 'bg-danger text-white border-danger'
+                : 'bg-surface-2 text-ink border-rule hover:border-rule-strong'
+            }`}
           >
-            {isListening ? (
-              <MicOff className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Mic className="w-4 h-4" aria-hidden="true" />
-            )}
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           </button>
-
-          {/* Send Button */}
           <button
             type="submit"
             disabled={loading || !inputQuestion.trim()}
             aria-label="Send question"
-            className="p-2.5 bg-bridge-600 hover:bg-bridge-700 disabled:opacity-50 text-white rounded-xl shadow-sm transition focus:ring-2 focus:ring-blue-500"
+            className="btn-primary p-3 rounded-full shrink-0"
           >
             <Send className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </form>
-    </div>
+    </section>
   );
 };
 

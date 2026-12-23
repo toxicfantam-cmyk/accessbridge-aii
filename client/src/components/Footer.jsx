@@ -1,41 +1,52 @@
 import React from 'react';
-import { ShieldCheck, Heart, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ShieldCheck } from 'lucide-react';
+import { BrandMark } from './Navbar';
 
 export const Footer = () => {
   return (
-    <footer className="border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 py-10 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-2">
-              <span className="font-extrabold text-base text-slate-900 dark:text-white">
+    <footer className="border-t border-rule bg-surface-2/60 mt-16">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-14">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-rule">
+          <div className="md:col-span-6 space-y-4">
+            <Link to="/" className="no-underline-hc inline-flex items-center gap-3">
+              <BrandMark className="w-8 h-8" />
+              <span className="font-display text-2xl font-medium text-ink">
                 AccessBridge AI
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300 border border-green-300 dark:border-green-800 flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-                WCAG 2.1 AAA Target
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md">
-              Adaptive accessibility AI transforming complex information into the exact format every individual needs. Built for universal digital equity.
+            </Link>
+            <p className="text-base text-ink-muted max-w-md leading-relaxed">
+              One digital bridge. Every way to understand. Built to turn dense documents, letters, and speech into calm, usable language for everyone.
+            </p>
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-accent-ink">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              Designed for WCAG 2.1 AAA contrast and keyboard navigation
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-slate-600 dark:text-slate-400 font-medium">
-            <span className="flex items-center gap-1">
-              Powered by <span className="font-bold text-bridge-600 dark:text-bridge-400">Google Gemini 1.5 Flash</span>
-            </span>
-            <span>•</span>
-            <span>Web Speech API Native Audio</span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              Built with <Heart className="w-3.5 h-3.5 text-red-500 fill-red-500" aria-label="love" /> for inclusion
-            </span>
-          </div>
+          <nav aria-label="Product links" className="md:col-span-3 space-y-3">
+            <p className="text-sm font-bold text-ink">Workspace</p>
+            <ul className="space-y-2.5 text-sm text-ink-muted">
+              <li><Link to="/transform" className="hover:text-ink transition-colors">Transform document</Link></li>
+              <li><Link to="/bridge" className="hover:text-ink transition-colors">Communication bridge</Link></li>
+              <li><Link to="/dashboard" className="hover:text-ink transition-colors">Document library</Link></li>
+              <li><Link to="/onboarding" className="hover:text-ink transition-colors">Sensory profile</Link></li>
+            </ul>
+          </nav>
+
+          <nav aria-label="Account links" className="md:col-span-3 space-y-3">
+            <p className="text-sm font-bold text-ink">Access</p>
+            <ul className="space-y-2.5 text-sm text-ink-muted">
+              <li><Link to="/login" className="hover:text-ink transition-colors">Sign in</Link></li>
+              <li><Link to="/register" className="hover:text-ink transition-colors">Create profile</Link></li>
+              <li><a href="https://github.com/toxicfantam-cmyk/accessbridge-aii" target="_blank" rel="noreferrer" className="hover:text-ink transition-colors">Source on GitHub</a></li>
+            </ul>
+          </nav>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-100 dark:border-zinc-900 text-center text-xs text-slate-400 dark:text-slate-500">
-          <p>© 2026 AccessBridge AI. All rights reserved. Open-standard accessibility layer.</p>
+        <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-ink-muted">
+          <p>2026 AccessBridge AI. Built with Google Gemini and the Web Speech API.</p>
+          <p>Press Tab anywhere to navigate by keyboard.</p>
         </div>
       </div>
     </footer>

@@ -179,11 +179,11 @@ export const AccessibilityProvider = ({ children }) => {
         {announcement}
       </div>
 
-      {/* Visual Reading Ruler */}
+      {/* Visual Reading Ruler (GPU translateY) */}
       {readingRulerActive && (
         <div
           className="reading-ruler"
-          style={{ top: `${readingRulerY}px` }}
+          style={{ transform: `translateY(${readingRulerY}px)` }}
           aria-hidden="true"
         />
       )}

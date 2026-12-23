@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAccessibility } from '../context/AccessibilityContext';
-import { Play, Pause, Square, Volume2, FastForward } from 'lucide-react';
+import { Play, Pause, Square } from 'lucide-react';
+import Waveform from './Waveform';
 
 export const GlobalTTSPlayer = () => {
   const {
@@ -10,56 +11,61 @@ export const GlobalTTSPlayer = () => {
     stopTTS,
     preferences,
     updatePreference,
-    announce
+    announce,
   } = useAccessibility();
 
   if (!ttsState.isPlaying && !ttsState.isPaused) {
     return null;
   }
 
-  const handleSpeedChange = (speed) => {
-    updatePreference('speechRate', speed);
-    announce(`Speech speed set to ${speed}x`);
-  };
+  const total = Math.max(1, ttsState.totalChunks || 1);
+  const progressPct = Math.min(100, (((ttsState.chunkIndex || 0) + 1) / total) * 100);
 
   return (
     <div
       role="region"
-      aria-label="Text-to-Speech active playback controls"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-slate-900 text-white border-t-4 border-bridge-500 shadow-2xl px-4 py-3 sm:px-6 transition-transform"
+      aria-label="Audio playback controls"
+      className="fixed bottom-4 left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto sm:w-full sm:max-w-3xl z-50 rounded-shell bg-surface border border-rule-strong shadow-overlay overflow-hidden panel-enter"
     >
-      <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-        {/* Active Speaking Sentence */}
-        <div className="flex items-center gap-3 w-full md:w-3/5 overflow-hidden">
-          <div className="p-2 rounded-full bg-bridge-500 text-white shrink-0 animate-pulse">
-            <Volume2 className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="truncate">
-            <span className="text-xs uppercase tracking-wider text-bridge-300 font-bold block">
-              Currently Reading ({ttsState.chunkIndex + 1}/{ttsState.totalChunks || 1}):
-            </span>
-            <p className="text-sm font-medium text-slate-100 truncate">
-              "{ttsState.currentChunk || 'Reading text...'}"
+      <div className="h-1 bg-surface-2 w-full" aria-hidden="true">
+        <div
+          className="h-full bg-accent origin-left transition-transform duration-300"
+          style={{ transform: `scaleX(${progressPct / 100})` }}
+        />
+      </div>
+
+      <div className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <span className="w-9 h-9 rounded-full bg-accent-soft text-accent-ink flex items-center justify-center shrink-0">
+            <Waveform active={!ttsState.isPaused} className="h-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-ink">
+              {ttsState.isPaused ? 'Paused' : 'Reading aloud'} ({(ttsState.chunkIndex || 0) + 1} of {total})
+            </p>
+            <p className="text-sm text-ink-muted truncate">
+              {ttsState.currentChunk || 'Preparing audio...'}
             </p>
           </div>
         </div>
 
-        {/* Playback Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {ttsState.isPaused ? (
             <button
+              type="button"
               onClick={resumeTTS}
-              aria-label="Resume speech playback"
-              className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold text-xs flex items-center gap-1.5 focus:ring-2 focus:ring-yellow-400"
+              aria-label="Resume reading"
+              className="btn-primary py-1.5 px-3.5 text-sm"
             >
               <Play className="w-4 h-4" aria-hidden="true" />
               Resume
             </button>
           ) : (
             <button
+              type="button"
               onClick={pauseTTS}
-              aria-label="Pause speech playback"
-              className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-600 text-black rounded-lg font-semibold text-xs flex items-center gap-1.5 focus:ring-2 focus:ring-yellow-400"
+              aria-label="Pause reading"
+              className="btn-secondary py-1.5 px-3.5 text-sm"
             >
               <Pause className="w-4 h-4" aria-hidden="true" />
               Pause
@@ -67,27 +73,31 @@ export const GlobalTTSPlayer = () => {
           )}
 
           <button
+            type="button"
             onClick={stopTTS}
-            aria-label="Stop speech playback"
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold text-xs flex items-center gap-1.5 focus:ring-2 focus:ring-yellow-400"
+            aria-label="Stop reading"
+            className="btn-quiet py-1.5 px-3 text-sm text-danger hover:bg-danger-soft"
           >
-            <Square className="w-4 h-4" aria-hidden="true" />
+            <Square className="w-3.5 h-3.5" aria-hidden="true" />
             Stop
           </button>
 
-          {/* Speed Controls */}
-          <div className="flex items-center gap-1 pl-2 border-l border-slate-700">
-            <FastForward className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+          <div className="flex items-center gap-1 pl-2 border-l border-rule">
             {[0.75, 1.0, 1.25, 1.5].map((speed) => (
               <button
                 key={speed}
-                onClick={() => handleSpeedChange(speed)}
-                aria-label={`Set speech speed to ${speed}x`}
-                className={`px-2 py-1 text-xs rounded font-medium transition ${
+                type="button"
+                onClick={() => {
+                  updatePreference('speechRate', speed);
+                  announce(`Speech speed set to ${speed}x`);
+                }}
+                aria-label={`Speech speed ${speed}x`}
+                aria-pressed={preferences.speechRate === speed}
+                className={`px-2 py-1 text-sm rounded-full font-semibold transition-colors ${
                   preferences.speechRate === speed
-                    ? 'bg-bridge-500 text-white font-bold'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                } focus:ring-2 focus:ring-blue-400`}
+                    ? 'bg-accent text-accent-contrast'
+                    : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
+                }`}
               >
                 {speed}x
               </button>

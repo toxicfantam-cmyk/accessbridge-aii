@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from '../context/AccessibilityContext';
-import { UserPlus, AlertCircle, Sparkles } from 'lucide-react';
+import { useToast } from '../components/Toast';
+import { AlertCircle } from 'lucide-react';
 
 export const RegisterPage = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
   const { preferences } = useAccessibility();
+  const { showToast } = useToast();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,22 +19,20 @@ export const RegisterPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-
     if (!name || !email || !password) {
-      setError('Please provide all required fields.');
+      setError('Complete all fields to create your profile.');
       return;
     }
-
     if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+      setError('Use a password with at least 6 characters.');
       return;
     }
-
     setLoading(true);
     const result = await register(name, email, password, preferences);
     setLoading(false);
 
     if (result.success) {
+      showToast('Profile created', 'success');
       navigate('/onboarding');
     } else {
       setError(result.message);
@@ -40,103 +40,100 @@ export const RegisterPage = () => {
   };
 
   return (
-    <main id="main-content" className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md bg-white dark:bg-zinc-900 border-2 border-slate-200 dark:border-zinc-800 rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-bridge-100 dark:bg-bridge-950 text-bridge-600 dark:text-bridge-300 mx-auto flex items-center justify-center shadow-inner">
-            <UserPlus className="w-6 h-6" aria-hidden="true" />
+    <main id="main-content" className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 py-12 sm:py-16">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div className="lg:col-span-5 rounded-shell bg-surface border border-rule shadow-soft p-7 sm:p-9 space-y-6">
+          <div className="space-y-2">
+            <h1 className="font-display text-3xl sm:text-4xl font-medium text-ink">
+              Create profile
+            </h1>
+            <p className="text-base text-ink-muted">
+              Save your reading preferences and transformed documents.
+            </p>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-            Create AccessBridge Profile
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Start transforming complex digital information with adaptive AI.
+
+          {error && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="p-3.5 rounded-control bg-danger-soft border border-danger text-danger text-sm font-semibold flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="reg-name" className="text-sm font-bold text-ink block">
+                Full name
+              </label>
+              <input
+                id="reg-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Alex Rivera"
+                className="input-field"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="reg-email" className="text-sm font-bold text-ink block">
+                Email address
+              </label>
+              <input
+                id="reg-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="input-field"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="reg-password" className="text-sm font-bold text-ink block">
+                Password (6 or more characters)
+              </label>
+              <input
+                id="reg-password"
+                type="password"
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Create a password"
+                className="input-field"
+              />
+            </div>
+
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3">
+              {loading ? 'Creating profile...' : 'Create profile'}
+            </button>
+          </form>
+
+          <p className="text-sm text-ink-muted">
+            Already have an account?{' '}
+            <Link to="/login" className="font-bold text-accent-ink underline underline-offset-4">
+              Sign in
+            </Link>
           </p>
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            aria-live="polite"
-            className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-900 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"
-          >
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="reg-name"
-              className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1.5"
-            >
-              Full Name:
-            </label>
-            <input
-              id="reg-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Alex Rivera"
-              className="w-full px-4 py-2.5 rounded-xl border-2 border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-bridge-500"
+        <div className="lg:col-span-7 hidden lg:block min-w-0">
+          <div className="photo-frame aspect-[4/3] shadow-lifted">
+            <img
+              src="/images/focus-reading.jpg"
+              alt="A young adult reading peacefully with a tablet and notebook in a sunlit studio"
+              width="1024"
+              height="768"
             />
           </div>
-
-          <div>
-            <label
-              htmlFor="reg-email"
-              className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1.5"
-            >
-              Email Address:
-            </label>
-            <input
-              id="reg-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@example.com"
-              className="w-full px-4 py-2.5 rounded-xl border-2 border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-bridge-500"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="reg-password"
-              className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1.5"
-            >
-              Password (min. 6 characters):
-            </label>
-            <input
-              id="reg-password"
-              type="password"
-              required
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="w-full px-4 py-2.5 rounded-xl border-2 border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-bridge-500"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-bridge-600 hover:bg-bridge-700 disabled:opacity-50 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 focus:ring-4 focus:ring-yellow-400"
-          >
-            {loading ? 'Creating Profile...' : 'Complete Registration'}
-          </button>
-        </form>
-
-        <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-          Already registered?{' '}
-          <Link to="/login" className="font-bold text-bridge-600 dark:text-bridge-400 hover:underline">
-            Sign in
-          </Link>
-        </p>
+        </div>
       </div>
     </main>
   );
